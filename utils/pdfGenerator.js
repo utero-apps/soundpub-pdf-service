@@ -5,8 +5,16 @@ const Docxtemplater = require('docxtemplater');
 
 function buildDocxBuffer(wordBuffer, templateData) {
   const zip = new PizZip(wordBuffer);
+  const documentPath = 'word/document.xml';
+  const documentXml = zip.file(documentPath)?.asText();
+  // ponytail: Repair the known missing brace in the existing Word template.
+  // Remove when the stored template has been corrected.
+  if (documentXml) zip.file(documentPath, documentXml.replace(/\{\{nama_hari\}(?!\})/g, '{{nama_hari}}'));
   const doc = new Docxtemplater(zip, {
     paragraphLoop: true,
+    delimiters: { start: '{{', end: '}}' },
+    nullGetter: () => '',
+    errorLogging: false,
     linebreaks: true,
   });
 
@@ -43,11 +51,15 @@ async function generatePdfFromWord(wordBuffer, templateData) {
 </html>`;
 
     const browser = await puppeteer.launch({ args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-    const page = await browser.newPage();
-    await page.setContent(styledHtml, { waitUntil: 'networkidle2' });
-    const pdfBuffer = await page.pdf({ format: 'A4', printBackground: true, margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' } });
-    await browser.close();
-    return pdfBuffer;
+    try {
+      const page = await browser.newPage();
+      await page.setJavaScriptEnabled(false);
+      await page.setOfflineMode(true);
+      await page.setContent(styledHtml, { waitUntil: 'load' });
+      return await page.pdf({ format: 'A4', printBackground: true, margin: { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' } });
+    } finally {
+      await browser.close();
+    }
   } catch (error) {
     throw new Error(`PDF generation failed: ${error.message}`);
   }

@@ -1,0 +1,23 @@
+services:
+  pdf:
+    build: .
+    image: soundpub-pdf-service:latest
+    container_name: soundpub-pdf-service
+    restart: unless-stopped
+    environment:
+      SUPABASE_URL: ${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL}
+      SUPABASE_ANON_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:?Set VITE_SUPABASE_PUBLISHABLE_KEY}
+      SUPABASE_DB_SCHEMA: soundpub
+    mem_limit: 768m
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - soundpub-network
+
+networks:
+  soundpub-network:
+    external: true
